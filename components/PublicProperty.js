@@ -31,6 +31,7 @@ export default function PublicProperty({ p, settings, shareUrl }) {
   const link = shareUrl || (typeof window !== 'undefined' ? window.location.href : '');
   const message = clientWhatsAppMessage(p, link, greetName);
   const chatLink = waDirectLink(phone, message);
+  const avail = p.availability || 'available';
   const facts = [
     { label: 'Type', value: p.type },
     { label: 'Configuration', value: bhkLabel(p) },
@@ -79,7 +80,7 @@ export default function PublicProperty({ p, settings, shareUrl }) {
             <img
               src={p.image}
               alt={p.title}
-              className="h-full w-full object-cover"
+              className={`h-full w-full object-cover ${avail === 'sold' ? 'grayscale' : ''}`}
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
               }}
@@ -91,6 +92,17 @@ export default function PublicProperty({ p, settings, shareUrl }) {
           )}
           <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-slate-900/70 to-transparent" />
           <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-center gap-2">
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${
+                avail === 'sold'
+                  ? 'bg-red-600 text-white'
+                  : avail === 'token'
+                    ? 'bg-amber-500 text-white'
+                    : 'bg-white/95 text-emerald-700'
+              }`}
+            >
+              {avail === 'sold' ? 'Sold' : avail === 'token' ? 'Token Done' : 'Available'}
+            </span>
             <span
               className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${
                 p.propertyFor === 'rent' ? 'bg-sky-500 text-white' : 'bg-emerald-500 text-white'
@@ -112,6 +124,22 @@ export default function PublicProperty({ p, settings, shareUrl }) {
 
         {/* Body */}
         <div className="grid gap-4 px-4 py-5">
+          {avail === 'sold' && (
+            <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-center">
+              <p className="text-sm font-extrabold text-red-600">This property has been SOLD</p>
+              <p className="mt-0.5 text-xs text-red-500">
+                Message the agent for similar options — details below are for reference.
+              </p>
+            </div>
+          )}
+          {avail === 'token' && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-center">
+              <p className="text-sm font-extrabold text-amber-700">Token done — under booking</p>
+              <p className="mt-0.5 text-xs text-amber-600">
+                Ask the agent about similar available properties.
+              </p>
+            </div>
+          )}
           <div className="card p-5">
             <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
               <Icon name="home" className="h-3.5 w-3.5" />

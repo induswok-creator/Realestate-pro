@@ -1,7 +1,7 @@
 'use client';
 
 import Icon, { WhatsAppIcon } from './Icon';
-import { bhkLabel, formatArea, formatPrice } from '@/lib/property';
+import { AVAILABILITY_OPTIONS, bhkLabel, formatArea, formatPrice } from '@/lib/property';
 
 const TYPE_EMOJI = {
   Flat: '🏢', House: '🏠', Villa: '🏡', Plot: '🟩', Shop: '🏪',
@@ -15,28 +15,41 @@ export default function PropertyCard({
   onShare,
   onCopyDetails,
   onOpen,
+  onSetAvailability,
 }) {
   const emoji = TYPE_EMOJI[p.type] || '🏠';
   const facts = [bhkLabel(p), formatArea(p), p.furnishing].filter(Boolean);
+  const avail = p.availability || 'available';
+
+  const AVAIL_CHIP = {
+    available: 'bg-white/95 text-emerald-700',
+    token: 'bg-amber-500 text-white',
+    sold: 'bg-red-600 text-white',
+  };
 
   return (
     <article className="card group flex flex-col overflow-hidden">
       <div className="relative h-40 overflow-hidden bg-gradient-to-br from-slate-100 to-slate-200">
         {p.image ? (
-          <img
-            src={p.image}
-            alt={p.title}
-            loading="lazy"
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-            onError={(e) => {
-              e.currentTarget.style.display = 'none';
-            }}
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-5xl">{emoji}</div>
-        )}
-        <div className="absolute left-3 top-3 flex gap-1.5">
-          <span
+            <img
+              src={p.image}
+              alt={p.title}
+              loading="lazy"
+              className={`h-full w-full object-cover transition duration-500 group-hover:scale-105 ${
+                avail === 'sold' ? 'grayscale' : ''
+              }`}
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-5xl">{emoji}</div>
+          )}
+          <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+            <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide shadow-sm ${AVAIL_CHIP[avail] || AVAIL_CHIP.available}`}>
+              {avail === 'token' ? '🟡 Token Done' : avail === 'sold' ? '🔴 Sold' : '✅ Available'}
+            </span>
+            <span
             className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide shadow-sm ${
               p.propertyFor === 'rent' ? 'bg-sky-500 text-white' : 'bg-emerald-600 text-white'
             }`}
@@ -83,7 +96,21 @@ export default function PropertyCard({
           ))}
         </div>
 
-        <div className="mt-4 flex gap-1.5 border-t border-slate-100 pt-3">
+        <div className="mt-3 flex items-center gap-2">
+          <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Mark</span>
+          <select
+            value={avail}
+            onChange={(e) => onSetAvailability?.(e.target.value)}
+            aria-label={`Availability of ${p.title}`}
+            className="field flex-1 !py-1.5 text-xs font-semibold"
+          >
+            {AVAILABILITY_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="mt-3 flex gap-1.5 border-t border-slate-100 pt-3">
           <button
             onClick={onCopyDetails}
             title="Copy details"

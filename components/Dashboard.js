@@ -7,7 +7,7 @@ import PropertyCard from './PropertyCard';
 import PropertyForm from './PropertyForm';
 import ShareModal from './ShareModal';
 import SettingsModal from './SettingsModal';
-import { DEFAULT_SETTINGS, copyText, detailsText, emptyProperty, sharePath } from '@/lib/property';
+import { AVAILABILITY_OPTIONS, DEFAULT_SETTINGS, availabilityLabel, copyText, detailsText, emptyProperty, sharePath } from '@/lib/property';
 import { useStoredState } from '@/lib/store';
 import { demoProperties } from '@/lib/demo';
 
@@ -28,6 +28,7 @@ export default function Dashboard() {
   const [fType, setFType] = useState('all');
   const [fBhk, setFBhk] = useState('all');
   const [fFurn, setFFurn] = useState('all');
+  const [fAvail, setFAvail] = useState('all');
   const [fMin, setFMin] = useState('');
   const [fMax, setFMax] = useState('');
   const [sort, setSort] = useState('newest');
@@ -79,6 +80,14 @@ export default function Dashboard() {
     if (!confirm(`Delete “${p.title}”?`)) return;
     setProperties((prev) => prev.filter((x) => x.id !== p.id));
     notify('Deleted');
+  }
+
+  /** Mark a listing Available / Token Done / Sold from the card. */
+  function setAvailability(p, availability) {
+    setProperties((prev) =>
+      prev.map((x) => (x.id === p.id ? { ...x, availability, updatedAt: Date.now() } : x))
+    );
+    notify(`“${p.title.slice(0, 30)}” → ${availabilityLabel(availability)} ✓`);
   }
 
   function dataAction({ type, data }) {
@@ -133,6 +142,7 @@ export default function Dashboard() {
       list = list.filter((p) => (n === 5 ? (p.bhk || 0) >= 5 : p.bhk === n));
     }
     if (fFurn !== 'all') list = list.filter((p) => p.furnishing === fFurn);
+    if (fAvail !== 'all') list = list.filter((p) => (p.availability || 'available') === fAvail);
     if (fMin) list = list.filter((p) => (p.price || 0) >= Number(fMin));
     if (fMax) list = list.filter((p) => (p.price || 0) <= Number(fMax));
 
@@ -141,7 +151,7 @@ export default function Dashboard() {
     else if (sort === 'title') list.sort((a, b) => a.title.localeCompare(b.title));
     else list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     return list;
-  }, [properties, q, fFor, fType, fBhk, fFurn, fMin, fMax, sort]);
+  }, [properties, q, fFor, fType, fBhk, fFurn, fAvail, fMin, fMax, sort]);
 
   const stats = useMemo(
     () => ({
@@ -153,11 +163,11 @@ export default function Dashboard() {
   );
 
   const hasFilters =
-    q || fFor !== 'all' || fType !== 'all' || fBhk !== 'all' || fFurn !== 'all' || fMin || fMax;
+    q || fFor !== 'all' || fType !== 'all' || fBhk !== 'all' || fFurn !== 'all' || fAvail !== 'all' || fMin || fMax;
 
   function clearFilters() {
     setQ(''); setFFor('all'); setFType('all'); setFBhk('all');
-    setFFurn('all'); setFMin(''); setFMax(''); setSort('newest');
+    setFFurn('all'); setFAvail('all'); setFMin(''); setFMax(''); setSort('newest');
   }
 
   return (
@@ -254,6 +264,12 @@ export default function Dashboard() {
                   <option key={f} value={f}>{f}</option>
                 ))}
               </select>
+              <select value={fAvail} onChange={(e) => setFAvail(e.target.value)} className="field !py-2 text-xs">
+                <option value="all">Any availability</option>
+                {AVAILABILITY_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
               <input
                 type="number" inputMode="numeric" placeholder="Min ₹" value={fMin}
                 onChange={(e) => setFMin(e.target.value)} className="field !py-2 text-xs"
@@ -319,6 +335,7 @@ export default function Dashboard() {
                   onShare={() => setShareP(p)}
                   onCopyDetails={() => copyDetails(p)}
                   onOpen={() => openClientView(p)}
+                  onSetAvailability={(v) => setAvailability(p, v)}
                 />
               ))}
             </div>
