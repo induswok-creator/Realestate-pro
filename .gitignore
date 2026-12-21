@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.vercel/
+out/
+build/
+coverage/
+*.log
+.DS_Store
+.env*.local
