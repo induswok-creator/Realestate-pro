@@ -7,15 +7,26 @@ import {
   catalogueWhatsAppMessage,
   copyText,
   encodeCatalogue,
+  shortenUrl,
   waDirectLink,
 } from '@/lib/property';
+
+function hashKey(s) {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+  return `propdesk.short.v1.${h}`;
+}
 
 /**
  * Share every listing through ONE universal catalogue link.
  * The whole inventory travels inside the URL (gzip-compressed) — no database.
+ * The raw link is long, so it is auto-shortened via /api/shorten (best-effort,
+ * cached in localStorage; the full link always remains available).
  */
 export default function CatalogueModal({ properties, settings, onClose, notify }) {
   const [url, setUrl] = useState('');
+  const [short, setShort] = useState('');
+  const [shortening, setShortening] = useState(false);
 
   const cat = useMemo(
     () => buildCatalogue(properties, settings),
@@ -27,9 +38,28 @@ export default function CatalogueModal({ properties, settings, onClose, notify }
     (async () => {
       try {
         const enc = await encodeCatalogue(cat);
-        if (alive) setUrl(`${window.location.origin}/c/${enc}`);
+        const long = `${window.location.origin}/c/${enc}`;
+        if (!alive) return;
+        setUrl(long);
+
+        // Shorten once, then cache — is.gd links are permanent.
+        setShortening(true);
+        let s = null;
+        try {
+          s = localStorage.getItem(hashKey(long));
+        } catch {}
+        if (!s) {
+          s = await shortenUrl(long);
+          if (s) {
+            try {
+              localStorage.setItem(hashKey(long), s);
+            } catch {}
+          }
+        }
+        if (alive && s) setShort(s);
+        if (alive) setShortening(false);
       } catch {
-        /* keep empty — link area shows loading */
+        if (alive) setShortening(false);
       }
     })();
     const onKey = (e) => e.key === 'Escape' && onClose();
@@ -42,9 +72,10 @@ export default function CatalogueModal({ properties, settings, onClose, notify }
     };
   }, [cat, onClose]);
 
-  const message = url ? catalogueWhatsAppMessage(cat, url) : '';
+  const link = short || url;
+  const message = link ? catalogueWhatsAppMessage(cat, link) : '';
   const agentPhone = settings?.agentPhone || properties?.[0]?.contactPhone || '';
-  const tooLong = url.length > 7000;
+  const needsWarning = !short && url.length > 7000;
 
   async function copy(text, label) {
     const ok = await copyText(text);
@@ -53,7 +84,7 @@ export default function CatalogueModal({ properties, settings, onClose, notify }
 
   async function shareNative() {
     try {
-      await navigator.share({ title: 'Property catalogue', text: message, url });
+      await navigator.share({ title: 'Property catalogue', text: message, url: link });
       notify('Shared ✓');
     } catch {
       /* user cancelled */
@@ -81,23 +112,41 @@ export default function CatalogueModal({ properties, settings, onClose, notify }
           </button>
         </div>
 
-        {/* Catalogue link */}
+        {/* Catalogue link — short version */}
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-          <p className="label mb-1.5">Catalogue link</p>
+          <p className="label mb-1.5">
+            Catalogue link
+            {short && <span className="ml-1.5 text-emerald-600">✓ short</span>}
+            {shortening && <span className="ml-1.5 text-slate-400">shortening…</span>}
+          </p>
           <div className="flex gap-2">
             <input
               readOnly
-              value={url || 'Building link…'}
-              className="field flex-1 !bg-white text-xs"
+              value={link || 'Building link…'}
+              className="field flex-1 !bg-white text-xs font-semibold"
               onFocus={(e) => e.target.select()}
             />
-            <button onClick={() => url && copy(url, 'Link')} className="btn-dark !px-3" disabled={!url}>
+            <button onClick={() => link && copy(link, 'Link')} className="btn-dark !px-3" disabled={!link}>
               <Icon name="copy" />
             </button>
           </div>
-          {tooLong && (
+
+          {short && (
+            <div className="mt-2 flex items-center gap-2">
+              <span className="truncate text-[10px] text-slate-400" title={url}>
+                Full link ({url.length.toLocaleString()} chars)
+              </span>
+              <button
+                onClick={() => copy(url, 'Full link')}
+                className="shrink-0 rounded-md border border-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 hover:bg-white"
+              >
+                copy full
+              </button>
+            </div>
+          )}
+          {needsWarning && (
             <p className="mt-1.5 text-[11px] font-semibold text-amber-600">
-              ⚠️ Large catalogue — some chat apps may truncate very long links. Keep under ~40 properties per link.
+              ⚠️ Could not shorten — some chat apps may truncate very long links. Keep under ~40 properties per link.
             </p>
           )}
         </div>
@@ -115,23 +164,23 @@ export default function CatalogueModal({ properties, settings, onClose, notify }
 
         <div className="mt-4 grid grid-cols-2 gap-2">
           <button
-            onClick={() => url && window.open(waDirectLink(agentPhone, message), '_blank', 'noopener')}
+            onClick={() => link && window.open(waDirectLink(agentPhone, message), '_blank', 'noopener')}
             className="btn-wa col-span-2 !justify-center"
-            disabled={!url}
+            disabled={!link}
           >
             <WhatsAppIcon className="h-5 w-5" /> Send on WhatsApp
           </button>
           <button onClick={() => message && copy(message, 'Message')} className="btn-ghost">
             <Icon name="copy" /> Copy message
           </button>
-          <button onClick={() => url && copy(url, 'Link')} className="btn-ghost">
+          <button onClick={() => link && copy(link, 'Link')} className="btn-ghost">
             <Icon name="link" /> Copy link
           </button>
           <button onClick={shareNative} className="btn-ghost" title="Device share sheet">
             <Icon name="share" /> More…
           </button>
           <button
-            onClick={() => properties?.[0] && notify('Tip: catalogue updates when you re-open it after edits')}
+            onClick={() => notify('Catalogue updates when you re-open this dialog after edits')}
             className="btn-ghost"
           >
             <Icon name="spark" /> How it works

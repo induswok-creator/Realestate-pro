@@ -115,6 +115,14 @@ const cBack = JSON.parse(gunzipSync(cBuf).toString('utf8'));
 check('catalogue roundtrip count', cBack.properties.length, demoProperties().length);
 check('catalogue roundtrip title', cBack.properties[0].title, demoProperties()[0].title);
 check('catalogue roundtrip agency', cBack.agency, 'PropDesk');
+const fatCat = buildCatalogue(
+  [{ ...demo, description: 'x'.repeat(600), amenities: Array(12).fill('Amenity'), tags: ['t1', 't2', 't3', 't4', 't5', 't6'] }],
+  {}
+);
+check('catalogue caps description', fatCat.properties[0].description.length <= 301, true);
+check('catalogue caps amenities', fatCat.properties[0].amenities.length, 8);
+check('catalogue caps tags', fatCat.properties[0].tags.length, 4);
+check('catalogue drops createdAt', 'createdAt' in fatCat.properties[0], false);
 const cMsg = catalogueWhatsAppMessage(cBack, 'https://example.com/c/xyz');
 check('catalogue msg has link', cMsg.includes('https://example.com/c/xyz'), true);
 check('catalogue msg has greeting', cMsg.includes('Hi Rajesh Sharma'), true);
