@@ -1,5 +1,15 @@
+import { gunzipSync } from 'node:zlib';
 import { parseWhatsAppPaste, splitMessages, parsePriceToNumber } from '../lib/parse.js';
-import { encodeProperty, decodeProperty, formatPrice, detailsText, toSharePayload } from '../lib/property.js';
+import {
+  encodeProperty,
+  decodeProperty,
+  formatPrice,
+  detailsText,
+  toSharePayload,
+  buildCatalogue,
+  encodeCatalogue,
+  catalogueWhatsAppMessage,
+} from '../lib/property.js';
 import { SAMPLE_PASTE, demoProperties } from '../lib/demo.js';
 
 let failures = 0;
@@ -90,6 +100,25 @@ check('details has title', text.includes(demo.title), true);
 check('details has price', text.includes('₹2.85 Cr'), true);
 check('details has link', text.includes('https://example.com/p/x'), true);
 check('payload has no id', 'id' in toSharePayload(demo), false);
+
+// --- catalogue roundtrip (gzip + base64url) ---
+const settings = { agencyName: 'PropDesk', agentName: 'Rajesh Sharma', agentPhone: '+919820012345' };
+const cat = buildCatalogue(demoProperties(), settings);
+check('catalogue has all listings', cat.properties.length, demoProperties().length);
+check('catalogue carries agent', cat.agentPhone, '+919820012345');
+check('catalogue payload strips ids', 'id' in cat.properties[0], false);
+const cEnc = await encodeCatalogue(cat);
+check('catalogue url-safe', /^[A-Za-z0-9_-]+$/.test(cEnc), true);
+const cBuf = Buffer.from(cEnc.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+check('catalogue is gzipped', cBuf[0] === 0x1f && cBuf[1] === 0x8b, true);
+const cBack = JSON.parse(gunzipSync(cBuf).toString('utf8'));
+check('catalogue roundtrip count', cBack.properties.length, demoProperties().length);
+check('catalogue roundtrip title', cBack.properties[0].title, demoProperties()[0].title);
+check('catalogue roundtrip agency', cBack.agency, 'PropDesk');
+const cMsg = catalogueWhatsAppMessage(cBack, 'https://example.com/c/xyz');
+check('catalogue msg has link', cMsg.includes('https://example.com/c/xyz'), true);
+check('catalogue msg has greeting', cMsg.includes('Hi Rajesh Sharma'), true);
+check('catalogue msg lists properties', cMsg.includes(demoProperties()[1].title), true);
 
 console.log(failures === 0 ? '\nALL TESTS PASSED' : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);

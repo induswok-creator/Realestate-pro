@@ -6,6 +6,7 @@ import PasteInbox from './PasteInbox';
 import PropertyCard from './PropertyCard';
 import PropertyForm from './PropertyForm';
 import ShareModal from './ShareModal';
+import CatalogueModal from './CatalogueModal';
 import SettingsModal from './SettingsModal';
 import { AVAILABILITY_OPTIONS, DEFAULT_SETTINGS, availabilityLabel, copyText, detailsText, emptyProperty, sharePath } from '@/lib/property';
 import { useStoredState } from '@/lib/store';
@@ -21,6 +22,7 @@ export default function Dashboard() {
   const [shareP, setShareP] = useState(null);
   const [editing, setEditing] = useState(null); // property object | 'new' | null
   const [showSettings, setShowSettings] = useState(false);
+  const [showCatalogue, setShowCatalogue] = useState(false);
 
   // filters
   const [q, setQ] = useState('');
@@ -194,6 +196,14 @@ export default function Dashboard() {
               <span className="chip bg-sky-50 text-sky-700">{stats.rent} rent</span>
               <span className="chip bg-emerald-50 text-emerald-700">{stats.sale} sale</span>
             </div>
+            <button
+              onClick={() => setShowCatalogue(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50"
+              title="Share all properties via one catalogue link"
+            >
+              <Icon name="grid" className="h-4 w-4" />
+              <span className="hidden sm:inline">Catalogue</span>
+            </button>
             <button
               onClick={() => setShowSettings(true)}
               className="rounded-xl border border-slate-200 p-2.5 text-slate-600 transition hover:bg-slate-50"
@@ -379,6 +389,15 @@ export default function Dashboard() {
           p={enrich(shareP)}
           settings={settings}
           onClose={() => setShareP(null)}
+          notify={notify}
+        />
+      )}
+
+      {showCatalogue && (
+        <CatalogueModal
+          properties={properties}
+          settings={settings}
+          onClose={() => setShowCatalogue(false)}
           notify={notify}
         />
       )}
