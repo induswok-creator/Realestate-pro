@@ -4,8 +4,8 @@ import { useState } from 'react';
 import Icon, { WhatsAppIcon } from './Icon';
 import {
   bhkLabel,
+  clientWhatsAppMessage,
   copyText,
-  detailsText,
   formatArea,
   formatPrice,
   waDirectLink,
@@ -16,14 +16,21 @@ const TYPE_EMOJI = {
   Office: '🏬', Warehouse: '🏭', PG: '🛏️', Penthouse: '🌆', 'Builder Floor': '🏗️',
 };
 
+/**
+ * Client-facing listing page — deliberately different from the agent workspace
+ * (dark agency header, brochure layout, single call-to-action: WhatsApp the agent
+ * with the property details pre-filled in the message).
+ */
 export default function PublicProperty({ p, settings, shareUrl }) {
   const [copied, setCopied] = useState(false);
   const agentName = p.agentName || settings?.agentName || p.contactName || 'Your Agent';
+  const greetName = p.agentName || settings?.agentName || '';
   const agency = p.agencyName || settings?.agencyName || 'PropDesk';
   const phone = p.agentPhone || settings?.agentPhone || p.contactPhone || '';
 
-  const intro = `Hi, I'm interested in "${p.title}" (${formatPrice(p.price)}) listed on ${agency}. Is it still available?`;
-  const chatLink = waDirectLink(phone, intro);
+  const link = shareUrl || (typeof window !== 'undefined' ? window.location.href : '');
+  const message = clientWhatsAppMessage(p, link, greetName);
+  const chatLink = waDirectLink(phone, message);
   const facts = [
     { label: 'Type', value: p.type },
     { label: 'Configuration', value: bhkLabel(p) },
@@ -35,29 +42,32 @@ export default function PublicProperty({ p, settings, shareUrl }) {
     { label: 'Status', value: p.status },
   ].filter((f) => f.value);
 
-  async function copyDetails() {
-    const ok = await copyText(detailsText(p, shareUrl));
+  async function copyLink() {
+    const ok = await copyText(link);
     setCopied(ok);
     if (ok) setTimeout(() => setCopied(false), 1800);
   }
 
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
-      {/* Top bar */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
+      {/* Dark agency header — client view, not the workspace */}
+      <header className="sticky top-0 z-40 bg-ink-900 text-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink-900 text-white">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10">
               <Icon name="home" className="h-4 w-4" />
             </span>
-            <span className="text-sm font-extrabold text-slate-900">{agency}</span>
+            <div className="leading-tight">
+              <p className="text-sm font-extrabold">{agency}</p>
+              <p className="text-[10px] font-medium text-white/55">Property listing</p>
+            </div>
           </div>
           <button
-            onClick={copyDetails}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+            onClick={copyLink}
+            className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
           >
-            {copied ? <Icon name="check" className="h-3.5 w-3.5 text-emerald-600" /> : <Icon name="copy" className="h-3.5 w-3.5" />}
-            {copied ? 'Copied' : 'Copy details'}
+            {copied ? <Icon name="check" className="h-3.5 w-3.5" /> : <Icon name="link" className="h-3.5 w-3.5" />}
+            {copied ? 'Link copied' : 'Copy link'}
           </button>
         </div>
       </header>
@@ -150,43 +160,67 @@ export default function PublicProperty({ p, settings, shareUrl }) {
               </div>
             )}
 
-            {(p.tags?.length > 0 || p.contactPhone) && (
+            {p.tags?.length > 0 && (
               <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
-                {p.tags?.map((t) => (
+                {p.tags.map((t) => (
                   <span key={t} className="chip">{t}</span>
                 ))}
-                {p.contactPhone && (
-                  <a
-                    href={`tel:${p.contactPhone}`}
-                    className="ml-auto flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-emerald-600"
-                  >
-                    <Icon name="phone" className="h-3.5 w-3.5" />
-                    {p.contactName ? `${p.contactName} · ` : ''}
-                    {p.contactPhone}
-                  </a>
-                )}
               </div>
             )}
           </div>
 
-          {/* Agent card */}
+          {/* Primary CTA — WhatsApp the agent with details pre-filled */}
+          <div className="card border-emerald-200 p-5 text-center">
+            <p className="text-xs font-bold uppercase tracking-wide text-emerald-600">
+              Interested in this property?
+            </p>
+            <h2 className="mt-1 text-lg font-extrabold text-slate-900">
+              WhatsApp {agentName === 'Your Agent' ? 'the agent' : agentName}
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              The property details are pre-filled in the message — just hit send.
+            </p>
+            {phone && (
+              <a
+                href={chatLink}
+                target="_blank"
+                rel="noopener"
+                className="btn-wa mt-4 w-full !justify-center !py-3 text-sm"
+              >
+                <WhatsAppIcon className="h-5 w-5" /> Chat on WhatsApp
+              </a>
+            )}
+            {phone && (
+              <a
+                href={`tel:${phone}`}
+                className="btn-ghost mt-2 w-full !justify-center !py-2.5 text-sm"
+              >
+                <Icon name="phone" className="h-4 w-4" /> Or call {phone}
+              </a>
+            )}
+            {!phone && (
+              <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-500">
+                Contact details will be added by the agent shortly.
+              </p>
+            )}
+          </div>
+
+          {/* Presented by */}
           <div className="card flex flex-col items-center gap-3 p-5 text-center sm:flex-row sm:text-left">
             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-ink-900 text-lg font-extrabold text-white">
               {agentName.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Presented by</p>
               <p className="text-sm font-extrabold text-slate-900">{agentName}</p>
               <p className="text-xs text-slate-500">
                 {agency}
                 {phone ? ` · ${phone}` : ''}
               </p>
-              <p className="mt-1 text-[11px] text-slate-400">
-                Listed property — message for site visits & negotiations
-              </p>
             </div>
             {phone && (
               <a href={chatLink} target="_blank" rel="noopener" className="btn-wa w-full !justify-center sm:w-auto">
-                <WhatsAppIcon className="h-5 w-5" /> Chat on WhatsApp
+                <WhatsAppIcon className="h-5 w-5" /> Message
               </a>
             )}
           </div>
@@ -196,24 +230,24 @@ export default function PublicProperty({ p, settings, shareUrl }) {
       {/* Sticky mobile action bar */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-3xl gap-2">
-          <button onClick={copyDetails} className="btn-ghost flex-1">
-            {copied ? <Icon name="check" className="h-4 w-4 text-emerald-600" /> : <Icon name="copy" className="h-4 w-4" />}
-            {copied ? 'Copied' : 'Copy'}
+          <button onClick={copyLink} className="btn-ghost flex-1">
+            {copied ? <Icon name="check" className="h-4 w-4 text-emerald-600" /> : <Icon name="link" className="h-4 w-4" />}
+            {copied ? 'Copied' : 'Copy link'}
           </button>
           {phone ? (
             <a href={chatLink} target="_blank" rel="noopener" className="btn-wa flex-[2] !justify-center">
-              <WhatsAppIcon className="h-5 w-5" /> WhatsApp agent
+              <WhatsAppIcon className="h-5 w-5" /> WhatsApp {agentName === 'Your Agent' ? 'agent' : agentName}
             </a>
           ) : (
-            <a href={`tel:${phone || ''}`} className="btn-dark flex-[2] !justify-center">
-              <Icon name="phone" className="h-4 w-4" /> Contact agent
-            </a>
+            <span className="flex flex-[2] items-center justify-center rounded-xl bg-slate-100 px-3 text-xs font-semibold text-slate-400">
+              Agent contact coming soon
+            </span>
           )}
         </div>
       </div>
 
       <p className="pb-4 text-center text-[11px] text-slate-400">
-        Shared with ♥ by {agentName} · Powered by {agency}
+        Listed on {agency} · Presented by {agentName}
       </p>
     </div>
   );

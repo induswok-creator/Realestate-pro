@@ -174,7 +174,7 @@ export default function Dashboard() {
                 {settings.agencyName || 'PropDesk'}
               </p>
               <p className="text-[11px] text-slate-500">
-                {settings.agentName ? `Agent · ${settings.agentName}` : 'Property manager for agents'}
+                {settings.agentName ? `Agent workspace · ${settings.agentName}` : 'Agent workspace'}
               </p>
             </div>
           </div>

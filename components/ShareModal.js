@@ -27,7 +27,7 @@ export default function ShareModal({ p, onClose, notify, settings }) {
   const url = origin ? absoluteShareUrl(p, origin) : '';
   const message = whatsappDraft(p, url);
   const details = detailsText(p);
-  const agentPhone = settings?.agentPhone || p.contactPhone;
+  const agentPhone = p.agentPhone || settings?.agentPhone || p.contactPhone;
 
   async function copy(text, label) {
     const ok = await copyText(text);
